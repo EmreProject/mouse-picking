@@ -1,0 +1,5 @@
+node_modules/
+static/models/*
+!static/models/mech_drone/
+!static/models/warrior/
+
