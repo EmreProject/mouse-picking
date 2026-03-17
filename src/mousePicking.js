@@ -221,7 +221,7 @@ UpdateObjectMatrix(){
 GetPixelData(event,camera){  //mouse click event
 
     this.UpdateObjectMatrix();
-    this.#Render(camera);
+    this.Render(camera);
 
     const rect = this.renderer.domElement.getBoundingClientRect();
 
@@ -244,7 +244,7 @@ GetPixelData(event,camera){  //mouse click event
 
 
 
-#Render(camera){
+Render(camera){
 
 this.renderer.setRenderTarget(this.renderTarget);
 this.renderer.clear();

@@ -177,16 +177,45 @@ canvas.addEventListener("click",(event)=>{
 import postrocessVertex from "./shaders/postprocessVertex.glsl"
 import postprocessFragment from "./shaders/postprocessFragment.glsl"
 
-const postProcess={
+const pixelRatio=renderer.getPixelRatio();
+const postprocess={
 
+    renderTargetA:new THREE.WebGLRenderTarget(
+                                window.innerWidth*pixelRatio, 
+                                window.innerHeight*pixelRatio,{
+                                    count:1
+                                }),
     scene:new THREE.Scene(),
-    plane:new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.RawShaderMaterial({
-        
+    plane:new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.RawShaderMaterial({  vertexShader:postrocessVertex,
+        fragmentShader:postprocessFragment,
+        glslVersion:THREE.GLSL3,
+        uniforms:{
+            renderTexture:{value:undefined},
+            objectIdTexture:{value:undefined},
+            uObjectId:{value:undefined},
+            uMultiplyColor:{value:new THREE.Vector3(0,1,0)},
+            uIntensity:{value:0.25},
 
+        }
+    
     }))
 
 
 };
+postprocess.scene.add(postprocess.plane);
+
+window.addEventListener('resize', () =>
+{
+
+ 
+
+    // Update renderer
+    postprocess.renderTargetA.setSize( window.innerWidth*pixelRatio, 
+                                window.innerHeight*pixelRatio)
+ 
+})
+
+
 
 mousePicker.add(box1);
 mousePicker.add(box2);
@@ -357,7 +386,16 @@ const tick = () =>
     controls.update()
 
     // Render
+      mousePicker.UpdateObjectMatrix();
+    mousePicker.Render(perspectiveCamera);
+    renderer.setRenderTarget(postprocess.renderTargetA);
     renderer.render(renderScene, perspectiveCamera)
+    renderer.setRenderTarget(null);
+    postprocess.plane.material.uniforms.uObjectId.value=dragState.object?.userData?.objectId ?? -1;
+    postprocess.plane.material.uniforms.objectIdTexture.value=mousePicker.renderTarget.textures[0];
+    postprocess.plane.material.uniforms.renderTexture.value=postprocess.renderTargetA.textures[0];
+    renderer.render(postprocess.scene,orthoCamera);
+
 
     // Call tick again on the next frame
     window.requestAnimationFrame(tick)
