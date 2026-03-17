@@ -82,6 +82,7 @@ renderer;
 renderTarget;
 scene;
 #idIndex=1;
+objects=[];
 originalMeshes=[]; //for using matrixworld 
 objectIdMeshes=[];
 rawObjectIdMaterial;
@@ -137,6 +138,13 @@ constructor(renderer){
 }
 
 add(object){ //can be a model(gltf,scene), group, mesh
+
+    if(object.isObject3D){
+        this.objects.push(object);
+        object.userData.objectId=this.#idIndex;
+    }else{
+        return;
+    }
 
     const meshes=[];
     object.traverse((child) => {

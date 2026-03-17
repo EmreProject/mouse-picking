@@ -109,14 +109,21 @@ sphere1.position.set(-4,-5,-10)
 
 renderScene.add(box1,box2,box3,plane1,sphere1);
 
-
+let mixer = null
+let action=null;
+let model;
 gltfLoader.load("./models/warrior/scene.gltf",(gltf)=>{
 
+    model=gltf.scene;
 
-gltf.scene.scale.set(0.04,0.04,0.04)
-gltf.scene.position.z=-10
-renderScene.add(gltf.scene);
-mousePicker.add(gltf.scene);
+    gltf.scene.scale.set(0.04,0.04,0.04)
+    gltf.scene.position.z=-10
+    renderScene.add(gltf.scene);
+    mousePicker.add(gltf.scene);
+
+    mixer= new THREE.AnimationMixer(gltf.scene); 
+    action=mixer.clipAction(gltf.animations[1]);
+    action.play();
 
 });
 
@@ -164,7 +171,22 @@ canvas.addEventListener("click",(event)=>{
 })
 
 
-//Mouse click to move object
+//MOUSE CLICK TO GET SELECTED OBJECT-----------------------------
+
+
+import postrocessVertex from "./shaders/postprocessVertex.glsl"
+import postprocessFragment from "./shaders/postprocessFragment.glsl"
+
+const postProcess={
+
+    scene:new THREE.Scene(),
+    plane:new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.RawShaderMaterial({
+        
+
+    }))
+
+
+};
 
 mousePicker.add(box1);
 mousePicker.add(box2);
@@ -176,9 +198,136 @@ mousePicker.add(plane1);
 canvas.addEventListener("click",(event)=>{
 
     const pixel=mousePicker.GetPixelData(event,perspectiveCamera);
-    console.log(pixel)
+    //console.log(pixel)
+
+    //Checking which object is clicked
+    for(const object of mousePicker.objects){
+        if(object.userData.objectId==pixel[0]){
+            console.log(object);
+        }
+    }
+
+    //Checking is specific object selected
+    if(model.userData.objectId==pixel[0]){
+        console.log("3D model")
+    }
+
+    if(box1.userData.objectId==pixel[0]){
+        console.log("box1");
+    }
+
 });
 
+//DRAGGING OBJECT-------------------------------------------------
+
+const dragState = {
+    active: false,
+    object: null,
+    planePoint: new THREE.Vector3(),
+    planeNormal: new THREE.Vector3(),
+    offset: new THREE.Vector3() //since object position and hitpoint maybe different
+};
+
+function intersectRayPlane(rayOrigin, rayDir, planePoint, planeNormal, out) {
+    const denom = planeNormal.dot(rayDir);
+
+    if (Math.abs(denom) < 1e-8) return false;
+
+    const diff = new THREE.Vector3().subVectors(planePoint, rayOrigin);
+    const t = diff.dot(planeNormal) / denom;
+
+    if (t < 0) return false;
+
+    out.copy(rayOrigin).addScaledVector(rayDir, t);
+    return true;
+}
+
+function startDrag(event, object, camera) {
+   
+     const ray=rayCaster.getRayFromMouse(event);
+
+    dragState.planePoint.copy(object.position);
+    camera.getWorldDirection(dragState.planeNormal);
+
+
+    const origin=ray.nearPoint;
+    const direction=new THREE.Vector3().subVectors(ray.farPoint,ray.nearPoint).normalize();
+
+    const hitPoint = new THREE.Vector3();
+    const ok = intersectRayPlane(
+        origin,
+        direction,
+        dragState.planePoint,
+        dragState.planeNormal,
+        hitPoint
+    );
+
+    if (!ok) return;
+
+    dragState.active = true;
+    dragState.object = object;
+    dragState.offset.subVectors(object.position, hitPoint);
+}
+
+function updateDrag(event) {
+    if (!dragState.active || !dragState.object) return;
+
+    const ray=rayCaster.getRayFromMouse(event);
+
+
+      const origin=ray.nearPoint;
+    const direction=new THREE.Vector3().subVectors(ray.farPoint,ray.nearPoint).normalize();
+
+    const hitPoint = new THREE.Vector3();
+    const ok = intersectRayPlane(
+        origin,
+        direction,
+        dragState.planePoint,
+        dragState.planeNormal,
+        hitPoint
+    );
+
+    if (!ok) return;
+
+    dragState.object.position.copy(hitPoint).add(dragState.offset);
+}
+
+function endDrag() {
+    dragState.active = false;
+    dragState.object = null;
+}
+
+canvas.addEventListener("pointerdown",(event)=>{
+
+    const pixel=mousePicker.GetPixelData(event,perspectiveCamera);
+    //console.log(pixel)
+
+    //Checking which object is clicked
+    let clickedObject=null;
+    for(const object of mousePicker.objects){
+        if(object.userData.objectId==pixel[0]){
+           clickedObject=object;
+        }
+    }
+
+    if(clickedObject){
+
+        startDrag(event,clickedObject,perspectiveCamera)
+    }
+
+});
+
+canvas.addEventListener("pointermove",(event)=>{
+
+  updateDrag(event);
+});
+
+canvas.addEventListener("pointerup",()=>{
+
+    endDrag();
+});
+
+//---------------------------------------------------------
 
 gui.add(controls,"enabled").name("Orbital Camera");
 gui.add(MouseClickToRay,"enabled");
@@ -186,8 +335,24 @@ gui.add(MouseClickToRay,"enabled");
 /**
  * Animate
  */
+const clock=new THREE.Clock();
+let previousTime = 0
+
 const tick = () =>
 {
+
+    
+    const elapsedTime = clock.getElapsedTime()
+    const deltaTime = elapsedTime - previousTime
+    previousTime = elapsedTime
+
+    // Model animation
+    if(mixer)
+    {
+        mixer.update(deltaTime)
+    }
+    
+
     // Update controls
     controls.update()
 
